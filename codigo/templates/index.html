@@ -1,0 +1,649 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Oficina Mecânica CHN</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            flex: 1 1 300px;
+        }
+
+        h2 {
+            margin-top: 0;
+            font-size: 18px;
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            margin: 6px 0 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background-color: #2980b9;
+        }
+
+        .btn-remover {
+            background-color: #e74c3c;
+            padding: 7px 10px;
+            font-size: 12px;
+            width: auto;
+            text-decoration: none;
+            color: white;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        .btn-remover:hover {
+            background-color: #c0392b;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background-color: #ecf0f1;
+        }
+
+        .nota-fiscal {
+            background: #fffbe6;
+            border: 1px dashed #d4b106;
+            padding: 15px;
+            margin-top: 15px;
+            font-family: monospace;
+            line-height: 1.7;
+            overflow-wrap: anywhere;
+        }
+
+        .nota-fiscal h3 {
+            text-align: center;
+        }
+
+        .total {
+            font-size: 18px;
+            font-weight: bold;
+            color: #27ae60;
+        }
+
+        .campos-manuais {
+            display: none;
+        }
+
+        .mensagem-vazia {
+            color: #777;
+            text-align: center;
+            padding: 15px;
+        }
+
+        .secao-larga {
+            flex: 1 1 600px;
+        }
+
+        .btn-imprimir {
+            margin-top: 15px;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+
+            .container {
+                flex-direction: column;
+            }
+
+            .card {
+                width: 100%;
+            }
+
+            table {
+                font-size: 12px;
+            }
+
+            th, td {
+                padding: 6px;
+            }
+        }
+
+        /* Configuração para impressão */
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+
+            h1,
+            .container > .card:not(.card-nota),
+            .form-consulta,
+            .btn-imprimir {
+                display: none !important;
+            }
+
+            .container {
+                display: block;
+            }
+
+            .card-nota {
+                display: block;
+                box-shadow: none;
+                border: none;
+            }
+
+            .nota-fiscal {
+                border: 1px solid #333;
+                color: black;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- CABEÇALHO DO SISTEMA -->
+    <h1>🔧 Oficina Mecânica CHN</h1>
+
+    <div class="container">
+
+        <!-- ==========================================
+             1. CADASTRO DE CLIENTES
+        =========================================== -->
+
+        <div class="card">
+
+            <h2>1. Cadastrar Cliente</h2>
+
+            <form action="/cadastrar_cliente" method="POST">
+
+                <label>Nome do cliente</label>
+
+                <input
+                    type="text"
+                    name="nome"
+                    placeholder="Nome completo"
+                    required
+                >
+
+                <label>CPF</label>
+
+                <input
+                    type="text"
+                    name="cpf"
+                    placeholder="Digite o CPF"
+                    required
+                >
+
+                <button type="submit">
+                    Salvar Cliente
+                </button>
+
+            </form>
+
+        </div>
+
+
+        <!-- ==========================================
+             2. CADASTRO DE VEÍCULOS
+        =========================================== -->
+
+        <div class="card">
+
+            <h2>2. Cadastrar Veículo</h2>
+
+            <form action="/cadastrar_veiculo" method="POST">
+
+                <label>Placa do veículo</label>
+
+                <input
+                    type="text"
+                    name="placa"
+                    placeholder="Ex: ABC1234"
+                    required
+                >
+
+                <label>Modelo do veículo</label>
+
+                <input
+                    type="text"
+                    name="modelo"
+                    placeholder="Ex: Chevrolet Onix"
+                    required
+                >
+
+                <label>Nome do proprietário</label>
+
+                <input
+                    type="text"
+                    name="dono"
+                    placeholder="Nome do dono"
+                    required
+                >
+
+                <button type="submit">
+                    Salvar Veículo
+                </button>
+
+            </form>
+
+        </div>
+
+
+        <!-- ==========================================
+             3. CADASTRO DE SERVIÇOS
+        =========================================== -->
+
+        <div class="card">
+
+            <h2>3. Adicionar Serviço à Ordem</h2>
+
+            <form action="/adicionar_servico" method="POST">
+
+                <!-- Placa do veículo -->
+                <label>Placa do veículo</label>
+
+                <input
+                    type="text"
+                    name="placa"
+                    placeholder="Digite a placa"
+                    required
+                >
+
+                <!-- Data de realização do serviço -->
+                <label>Data do serviço</label>
+
+                <input
+                    type="date"
+                    name="data_servico"
+                    value="{{ hoje }}"
+                    required
+                >
+
+                <!-- Serviços disponíveis -->
+                <label>Selecione o serviço</label>
+
+                <select
+                    name="codigo_servico"
+                    id="select_servico"
+                    onchange="toggleManual()"
+                    required
+                >
+
+                    <option value="1">
+                        Troca de Óleo e Filtro - R$ 180,00
+                    </option>
+
+                    <option value="2">
+                        Alinhamento e Balanceamento - R$ 120,00
+                    </option>
+
+                    <option value="3">
+                        Troca de Pastilha de Freio - R$ 250,00
+                    </option>
+
+                    <option value="4">
+                        Revisão Geral do Motor - R$ 450,00
+                    </option>
+
+                    <option value="manual">
+                        Outro serviço (Digitar manualmente)
+                    </option>
+
+                </select>
+
+                <!-- Campos para serviço manual -->
+                <div id="campos_manuais" class="campos-manuais">
+
+                    <label>Nome do serviço</label>
+
+                    <input
+                        type="text"
+                        name="nome_manual"
+                        id="nome_manual"
+                        placeholder="Digite o nome do serviço"
+                    >
+
+                    <label>Valor do serviço (R$)</label>
+
+                    <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        name="valor_manual"
+                        id="valor_manual"
+                        placeholder="Ex: 150.00"
+                    >
+
+                </div>
+
+                <button type="submit">
+                    Adicionar Serviço
+                </button>
+
+            </form>
+
+        </div>
+
+
+        <!-- ==========================================
+             4. ORDENS DE SERVIÇO
+        =========================================== -->
+
+        <div class="card secao-larga">
+
+            <h2>4. Ordens de Serviço em Aberto</h2>
+
+            {% if ordens %}
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Placa</th>
+                        <th>Data</th>
+                        <th>Serviço</th>
+                        <th>Valor</th>
+                        <th>Ação</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for os in ordens %}
+
+                    <tr>
+
+                        <td>
+                            <strong>{{ os.placa }}</strong>
+                        </td>
+
+                        <td>
+                            {{ os.data[8:10] }}/{{ os.data[5:7] }}/{{ os.data[0:4] }}
+                        </td>
+
+                        <td>
+                            {{ os.servico }}
+                        </td>
+
+                        <td>
+                            R$ {{ "%.2f"|format(os.valor) }}
+                        </td>
+
+                        <td>
+                            <a
+                                href="{{ url_for('remover_servico', indice=loop.index0) }}"
+                                class="btn-remover"
+                                onclick="return confirm('Deseja remover este serviço?')"
+                            >
+                                Remover
+                            </a>
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            {% else %}
+
+                <p class="mensagem-vazia">
+                    Nenhum serviço registrado ainda.
+                </p>
+
+            {% endif %}
+
+        </div>
+
+
+        <!-- ==========================================
+             5. EMISSÃO DO DEMONSTRATIVO
+        =========================================== -->
+
+        <div class="card card-nota">
+
+            <h2>5. Emitir Nota Fiscal</h2>
+
+            <!-- Pesquisa dos serviços pela placa -->
+            <form
+                action="/"
+                method="GET"
+                class="form-consulta"
+            >
+
+                <label>Placa do veículo</label>
+
+                <input
+                    type="text"
+                    name="placa_nota"
+                    placeholder="Digite a placa do veículo"
+                    required
+                >
+
+                <button type="submit">
+                    Gerar Demonstrativo
+                </button>
+
+            </form>
+
+
+            <!-- Apresentação do demonstrativo -->
+            {% if nota_fiscal %}
+
+            <div class="nota-fiscal">
+
+                <h3>DEMONSTRATIVO DE SERVIÇOS</h3>
+
+                <strong>OFICINA MECÂNICA CHN</strong>
+
+                <hr>
+
+                <!-- Data de emissão -->
+                DATA DE EMISSÃO:
+
+                {{ hoje[8:10] }}/{{ hoje[5:7] }}/{{ hoje[0:4] }}
+
+                <br>
+
+                <!-- Dados do veículo -->
+                PLACA:
+                {{ nota_fiscal.placa }}
+
+                <br>
+
+                {% if nota_fiscal.veiculo %}
+
+                    MODELO:
+                    {{ nota_fiscal.veiculo.modelo }}
+
+                    <br>
+
+                    PROPRIETÁRIO:
+                    {{ nota_fiscal.veiculo.dono }}
+
+                    <br>
+
+                {% else %}
+
+                    VEÍCULO NÃO CADASTRADO
+
+                    <br>
+
+                {% endif %}
+
+                <hr>
+
+                <strong>SERVIÇOS REALIZADOS</strong>
+
+                <br><br>
+
+                <!-- Percorre os serviços da ordem -->
+                {% if nota_fiscal.servicos %}
+
+                    {% for s in nota_fiscal.servicos %}
+
+                        {{ loop.index }}.
+                        {{ s.servico }}
+
+                        <br>
+
+                        DATA DO SERVIÇO:
+
+                        {{ s.data[8:10] }}/{{ s.data[5:7] }}/{{ s.data[0:4] }}
+
+                        <br>
+
+                        VALOR:
+
+                        R$ {{ "%.2f"|format(s.valor) }}
+
+                        <br><br>
+
+                    {% endfor %}
+
+                    <hr>
+
+                    <!-- Valor total -->
+                    <div class="total">
+
+                        TOTAL A PAGAR:
+
+                        R$ {{ "%.2f"|format(nota_fiscal.total) }}
+
+                    </div>
+
+                {% else %}
+
+                    Nenhum serviço encontrado para esta placa.
+
+                {% endif %}
+
+                <hr>
+
+                <strong>
+                    Obrigado pela preferência!
+                </strong>
+
+                <!-- Botão para imprimir -->
+                <button
+                    type="button"
+                    class="btn-imprimir"
+                    onclick="window.print()"
+                >
+                    Imprimir Demonstrativo
+                </button>
+
+            </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- ==========================================
+         JAVASCRIPT
+         Controle dos campos de serviço manual
+    =========================================== -->
+
+    <script>
+
+        function toggleManual() {
+
+            // Identifica o campo de seleção
+            var select = document.getElementById("select_servico");
+
+            // Identifica a área dos campos manuais
+            var divManual = document.getElementById("campos_manuais");
+
+            // Identifica o campo de nome
+            var nome = document.getElementById("nome_manual");
+
+            // Identifica o campo de valor
+            var valor = document.getElementById("valor_manual");
+
+            // Verifica se foi escolhido serviço manual
+            var manual = select.value === "manual";
+
+            // Mostra ou esconde os campos
+            divManual.style.display = manual ? "block" : "none";
+
+            // Torna os campos obrigatórios somente no serviço manual
+            nome.required = manual;
+            valor.required = manual;
+
+        }
+
+        // Executa a função quando a página carregar
+        document.addEventListener("DOMContentLoaded", function() {
+
+            toggleManual();
+
+        });
+
+    </script>
+
+</body>
+
+</html>
+
