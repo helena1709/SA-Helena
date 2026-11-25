@@ -1,136 +1,167 @@
+import os
+from flask import Flask, render_template, request, redirect, url_for
 
+# ==============================================================================
+# 1. CONFIGURAÇÃO DE PASTAS E INICIALIZAÇÃO DO FLASK
+# ==============================================================================
+# Caminho da pasta onde o app.py está salvo
+pasta_atual = os.path.dirname(os.path.abspath(__file__))
+
+# Procura a pasta 'interface' dentro da pasta atual OU na pasta pai (um nível acima)
+if os.path.exists(os.path.join(pasta_atual, "interface")):
+    pasta_interface = os.path.join(pasta_atual, "interface")
+else:
+    pasta_interface = os.path.join(os.path.dirname(pasta_atual), "interface")
+
+# Inicializa o aplicativo Flask apontando para a pasta 'interface'
+app = Flask(__name__, template_folder=pasta_interface)
+
+# ==============================================================================
+# 2. ARMAZENAMENTO TEMPORÁRIO (EM MEMÓRIA) E TABELA DE PREÇOS
+# ==============================================================================
 clientes = []
 veiculos = []
 ordens_servico = []
 
-
+# Dicionário com os serviços padrão oferecidos pela oficina
 tabela_servicos = {
     "1": {"nome": "Troca de Óleo e Filtro", "valor": 180.00},
     "2": {"nome": "Alinhamento e Balanceamento", "valor": 120.00},
     "3": {"nome": "Troca de Pastilha de Freio", "valor": 250.00},
-    "4": {"nome": "Revisão Geral do Motor", "valor": 450.00}
+    "4": {"nome": "Revisão Geral do Motor", "valor": 450.00},
 }
 
-while True:
-    print("\n=== OFICINA MECÂNICA CHN ===")
-    print("1 - Cadastrar Cliente")
-    print("2 - Cadastrar Veículo")
-    print("3 - Abrir Ordem de Serviço")
-    print("4 - Remover Serviço da Ordem")
-    print("5 - Emitir Nota Fiscal do Veículo")
-    print("0 - Sair")
 
-    opcao = input("Escolha uma opção: ")
+# ==============================================================================
+# 3. ROTA PRINCIPAL (EXIBE A PÁGINA E GERA A NOTA FISCAL)
+# ==============================================================================
+@app.route("/")
+def home():
+    # Verifica se o usuário pesquisou alguma placa no formulário "5. Emitir Nota Fiscal"
+    placa_nota = request.args.get("placa_nota", "").strip().upper()
+    nota_fiscal = None  # Começa vazio caso nenhuma nota tenha sido solicitada
 
-   
-    if opcao == "1":
-        nome = input("Nome do cliente: ")
-        cpf = input("CPF: ")
-        clientes.append({"nome": nome, "cpf": cpf})
-        print("Cliente cadastrado com sucesso!")
+    # Se uma placa foi digitada na busca da nota fiscal:
+    if placa_nota:
+        # 1. Procura o veículo cadastrado com essa placa (retorna None se não achar)
+        veiculo_encontrado = next(
+            (v for v in veiculos if v["placa"] == placa_nota), None
+        )
 
-    
-    elif opcao == "2":
-        placa = input("Placa do carro: ").upper()
-        modelo = input("Modelo do carro: ")
-        dono = input("Nome do dono: ")
-        veiculos.append({"placa": placa, "modelo": modelo, "dono": dono})
-        print("Veículo cadastrado com sucesso!")
+        # 2. Filtra todas as ordens de serviço registradas para essa placa
+        servicos_veiculo = [
+            os_item for os_item in ordens_servico if os_item["placa"] == placa_nota
+        ]
 
-    
-    elif opcao == "3":
-        placa = input("Placa do carro para conserto: ").upper()
-        
-        while True:
-            print(f"\n--- ADICIONAR SERVIÇOS (PLACA: {placa}) ---")
-            for codigo, item in tabela_servicos.items():
-                print(f"{codigo} - {item['nome']} (R$ {item['valor']:.2f})")
-            print("5 - Outro serviço (Digitar manualmente)")
-            print("0 - Concluir Ordem de Serviço")
-                
-            escolha = input("Escolha o número do serviço (ou 0 para finalizar): ")
-            
-            if escolha == "0":
-                print(f"Ordem de Serviço da placa {placa} finalizada!")
-                break
-                
-            elif escolha in tabela_servicos:
-                servico_escolhido = tabela_servicos[escolha]
-                ordens_servico.append({
-                    "placa": placa,
-                    "servico": servico_escolhido["nome"],
-                    "valor": servico_escolhido["valor"]
-                })
-                print(f"+ '{servico_escolhido['nome']}' adicionado!")
-                
-            elif escolha == "5":
-                nome_manual = input("Digite o nome do serviço: ")
-                valor_manual = float(input("Digite o valor do serviço (R$): "))
-                ordens_servico.append({
-                    "placa": placa,
-                    "servico": nome_manual,
-                    "valor": valor_manual
-                })
-                print(f"+ '{nome_manual}' adicionado!")
-                
-            else:
-                print("Código inválido! Tente novamente.")
+        # 3. Soma o valor de todos os serviços encontrados para esse veículo
+        total_pagar = sum(item["valor"] for item in servicos_veiculo)
 
-   
-    elif opcao == "4":
-        placa_busca = input("Digite a placa do veículo: ").upper()
-        
-        
-        servicos_do_carro = [os for os in ordens_servico if os["placa"] == placa_busca]
-        
-        if not servicos_do_carro:
-            print("Nenhum serviço encontrado para esta placa.")
-        else:
-            print(f"\n--- SERVIÇOS DA PLACA {placa_busca} ---")
-            for i, item in enumerate(servicos_do_carro, start=1):
-                print(f"{i} - {item['servico']} (R$ {item['valor']:.2f})")
-            print("0 - Cancelar")
-            
-            num = int(input("Digite o número do serviço que deseja remover: "))
-            
-            if 1 <= num <= len(servicos_do_carro):
-                item_removido = servicos_do_carro[num - 1]
-                ordens_servico.remove(item_removido)
-                print(f"Serviço '{item_removido['servico']}' removido com sucesso!")
-            elif num == 0:
-                print("Operação cancelada.")
-            else:
-                print("Número inválido!")
+        # 4. Monta o dicionário 'nota_fiscal' no formato esperado pelo index.html
+        nota_fiscal = {
+            "placa": placa_nota,
+            "veiculo": veiculo_encontrado,
+            "servicos": servicos_veiculo,
+            "total": total_pagar
+        }
 
-    elif opcao == "5":
-        placa_busca = input("Digite a placa do veículo para finalizar a conta: ").upper()
-        total = 0.0
-        encontrou = False
+    # Renderiza o index.html enviando todas as variáveis necessárias
+    return render_template(
+        "index.html",
+        tabela_servicos=tabela_servicos,
+        clientes=clientes,
+        veiculos=veiculos,
+        ordens=ordens_servico,
+        nota_fiscal=nota_fiscal
+    )
 
-        print("\n========================================")
-        print("        NOTA FISCAL - OFICINA CHN          ")
-        print("========================================")
-        print(f"VEÍCULO PLACA: {placa_busca}")
-        print("----------------------------------------")
 
-        for os in ordens_servico:
-            if os["placa"] == placa_busca:
-                print(f"- {os['servico']:<28} R$ {os['valor']:>7.2f}")
-                total += os["valor"]
-                encontrou = True
+# ==============================================================================
+# 4. ROTAS DE CADASTRO E MANIPULAÇÃO DE DADOS
+# ==============================================================================
 
-        print("----------------------------------------")
-        if encontrou:
-            print(f"VALOR TOTAL A PAGAR:         R$ {total:>7.2f}")
-        else:
-            print("Nenhum serviço encontrado para esta placa.")
-        print("========================================")
+# Cadastrar cliente
+@app.route("/cadastrar_cliente", methods=["POST"])
+def cadastrar_cliente():
+    nome = request.form.get("nome")
+    cpf = request.form.get("cpf")
 
-    
-    elif opcao == "0":
-        print("saindo do sistema da oficina CHN!!")
-        break
+    clientes.append({
+        "nome": nome,
+        "cpf": cpf
+    })
 
-    else:
-        print("Opção inválida! Tente novamente.")
-    
+    # Redireciona de volta para a página inicial após salvar
+    return redirect(url_for("home"))
+
+
+# Cadastrar veículo
+@app.route("/cadastrar_veiculo", methods=["POST"])
+def cadastrar_veiculo():
+    # Converte a placa para maiúsculas e remove espaços extras
+    placa = request.form.get("placa", "").strip().upper()
+    modelo = request.form.get("modelo")
+    dono = request.form.get("dono")
+
+    veiculos.append({
+        "placa": placa,
+        "modelo": modelo,
+        "dono": dono
+    })
+
+    return redirect(url_for("home"))
+
+
+# Adicionar serviço à Ordem de Serviço
+@app.route("/adicionar_servico", methods=["POST"])
+def adicionar_servico():
+    placa = request.form.get("placa", "").strip().upper()
+    codigo = request.form.get("codigo_servico")
+
+    # Caso o usuário tenha escolhido "Outro serviço (Digitar manualmente)"
+    if codigo == "manual":
+        nome = request.form.get("nome_manual")
+
+        # Troca vírgula por ponto para aceitar valores como "150,50"
+        valor_texto = request.form.get("valor_manual", "0").strip().replace(",", ".")
+
+        # Converte para número decimal com segurança (assume 0.0 se digitar algo inválido)
+        try:
+            valor = float(valor_texto)
+        except ValueError:
+            valor = 0.0
+
+        ordens_servico.append({
+            "placa": placa,
+            "servico": nome,
+            "valor": valor
+        })
+
+    # Caso tenha escolhido um serviço pré-cadastrado da tabela
+    elif codigo in tabela_servicos:
+        item = tabela_servicos[codigo]
+
+        ordens_servico.append({
+            "placa": placa,
+            "servico": item["nome"],
+            "valor": item["valor"]
+        })
+
+    return redirect(url_for("home"))
+
+
+# Remover serviço da lista pelo índice (posição na lista)
+@app.route("/remover_servico/<int:indice>")
+def remover_servico(indice):
+    # Garante que o índice existe antes de remover para evitar erro
+    if 0 <= indice < len(ordens_servico):
+        ordens_servico.pop(indice)
+
+    return redirect(url_for("home"))
+
+
+# ==============================================================================
+# 5. INICIALIZAÇÃO DO SERVIDOR
+# ==============================================================================
+if __name__ == "__main__":
+    # debug=True reinicia o servidor automaticamente sempre que você salvar o código
+    app.run(debug=True)
