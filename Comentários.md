@@ -1,187 +1,149 @@
-# Devolutiva formativa — Atividades 01 e 02 da SA
 
-**Estudante:** Amanda  
+# Devolutiva formativa — Atividade 02 da SA
+
+**Estudante:** Helena  
 **Turma:** Rio Negrinho — Tarde  
 **UC:** Programação de Aplicativos  
-**Projeto:** Sistema de Gestão e Triagem Hospitalar  
-**Referência de revisão:** 26/11/2026 — commit `74b1d9c7`
+**Projeto:** Oficina Mecânica CHN  
+**Referência da avaliação:** 26/11/2026  
 
----
+## Pontos positivos
 
-# Atividade 01 — Código-fonte organizado e comentado
-
-## Capacidades avaliadas
-
-- CT3 — Reconhecer especificações técnicas e paradigmas de linguagem de programação.
-- CT4 — Aplicar linguagem de programação por meio do ambiente integrado de desenvolvimento (IDE).
-
-## O que você já desenvolveu
-
-- Criou as classes `Paciente`, `Medico` e `Hospital`, aplicando programação orientada a objetos.
-- Implementou cadastro de médicos.
-- Desenvolveu a triagem de pacientes por prioridade.
-- Implementou fila de espera e chamada para atendimento.
-- Desenvolveu o registro de alta médica.
-- Utilizou funções auxiliares para validar textos obrigatórios e valores inteiros.
-- Criou uma exceção personalizada, denominada `ErroHospitalar`, para comunicar violações das regras de negócio.
-- Organizou as funcionalidades em métodos, utilizando nomes claros, comentários, docstrings e anotações de tipos.
-- Incluiu cinco blocos de testes automatizados.
+- Desenvolvimento de uma aplicação web utilizando Flask.
+- Integração entre Python e HTML.
+- Criação de formulários para cadastro de clientes.
+- Cadastro de veículos e serviços.
+- Consulta de serviços associados à placa do veículo.
+- Cálculo dos valores das ordens de serviço.
+- Utilização de CSS para organização visual.
+- Separação das funcionalidades em rotas e funções.
+- Utilização de comentários explicativos no código Python.
 
 ## Correções e oportunidades de melhoria
 
-### 1. Comprovar o funcionamento dos testes
+### 1. Melhorar a validação dos dados
 
-O código apresenta testes relacionados à duplicidade de CRM, prioridade de atendimento, disponibilidade médica, alta e dados inválidos.
+Algumas informações recebidas pelos formulários são armazenadas diretamente pelo Python.
 
-Execute a opção de testes do menu e registre o resultado.
+Além disso, valores inválidos de serviços podem ser convertidos para `0.0`, permitindo o registro de informações incorretas.
 
-A presença dos testes no código é uma boa prática, mas é necessário demonstrar que passam durante a execução.
+**Sugestões de melhoria:**
 
-### 2. Compreender a programação orientada a objetos
+- Impedir o cadastro de campos vazios.
+- Rejeitar valores negativos.
+- Validar o preenchimento da placa.
+- Verificar se o veículo está cadastrado antes de adicionar serviços.
+- Impedir registros duplicados.
+- Apresentar mensagens de erro compreensíveis.
 
-Procure explicar:
+As validações realizadas pelo HTML não substituem as validações do Python.
 
-- O que é uma classe.
-- O que é um objeto.
-- Para que serve o método `__init__`.
-- Qual é a finalidade do `self`.
-- Como as classes `Paciente`, `Medico` e `Hospital` se relacionam.
-- Como funciona o método `obter_fila_espera()`.
-- Como o sistema determina qual paciente será atendido primeiro.
+### 2. Organizar os arquivos da interface
 
-### 3. Documentar a execução
+O CSS está inserido diretamente no arquivo HTML.
 
-Acrescente ao README as instruções para executar o programa.
+Embora essa abordagem funcione, separar os arquivos facilita a manutenção e a reutilização do código.
 
-```bash
-python codigo/app.py
-```
+Organização sugerida:
+
+    projeto/
+        codigo/
+            app.py
+        interface/
+            index.html
+        static/
+            style.css
+        README.md
+
+Configure o Flask para localizar corretamente as pastas utilizadas pelo projeto.
+
+### 3. Melhorar as operações de exclusão
+
+A remoção de serviços utiliza uma rota acessada pelo método GET.
+
+O ideal é utilizar POST para operações que modificam ou excluem informações.
+
+Também é importante validar se o registro existe antes de realizar a exclusão.
+
+### 4. Integrar o banco de dados
+
+Os registros atualmente são mantidos em listas na memória do Python.
+
+Ao encerrar a aplicação, essas informações podem ser perdidas.
+
+Utilize SQLite para armazenar:
+
+- Clientes.
+- Veículos.
+- Serviços.
+- Ordens de serviço.
+
+Implemente as operações CRUD em pelo menos uma dessas entidades.
+
+### 5. Atualizar o README
+
+O arquivo deve explicar como outro usuário pode instalar, executar e utilizar o sistema.
+
+Inclua:
+
+- Objetivo da Oficina Mecânica CHN.
+- Nome do autor.
+- Tecnologias utilizadas.
+- Requisitos de instalação.
+- Comandos de execução.
+- Funcionalidades disponíveis.
+- Organização dos arquivos.
+- Limitações conhecidas.
+
+#### Instalação
+
+    python -m pip install flask
+
+#### Execução
+
+    python codigo/app.py
 
 No Mac:
 
-```bash
-python3 codigo/app.py
-```
+    python3 codigo/app.py
 
-Explique também as opções disponíveis no menu do sistema.
+#### Acesso pelo navegador
 
+    http://127.0.0.1:5000
 
-# Atividade 02 — Interface do aplicativo
-
-## Capacidades avaliadas
-
-- CT6 — Aplicar métodos e técnicas de programação.
-- CT7 — Empregar comentários para documentação do código-fonte.
-
-## O que você já desenvolveu
-
-- Criou uma página HTML com tela de login.
-- Desenvolveu formulários de cadastro e triagem.
-- Criou um painel com tabelas e informações sobre atendimentos.
-- Organizou a interface em arquivos HTML, CSS e JavaScript separados.
-- Aplicou estilos para diferenciar informações e organizar as telas.
-- Desenvolveu interações, validações e mensagens utilizando JavaScript.
-- Implementou controles simulados por perfil de acesso.
-- Utilizou comentários no JavaScript e no CSS para identificar as responsabilidades dos blocos de código.
-
-## Correções e oportunidades de melhoria
-
-### 1. Integrar a interface com o Python
-
-Atualmente, a aplicação Python funciona pelo terminal, enquanto a interface utiliza uma implementação própria das regras de negócio em JavaScript.
-
-As duas partes ainda não se comunicam.
-
-**Como melhorar:**
-
-Utilize Flask para disponibilizar as páginas e receber os dados enviados pelos formulários.
-
-Aproveite as classes e funções existentes em Python para processar:
-
-- Cadastro de pacientes.
-- Cadastro de médicos.
-- Fila de espera.
-- Atendimento.
-- Alta médica.
-
-A interface deve apresentar as informações processadas pelo back-end, evitando manter duas implementações independentes das mesmas regras de negócio.
-
-### 2. Revisar a autenticação e a segurança
-
-A autenticação e as permissões são simuladas no navegador.
-
-Isso não garante a proteção real das informações.
-
-Além disso, CPF não deve ser utilizado como senha em uma aplicação real.
-
-**Como melhorar:**
-
-- Utilizar somente dados fictícios durante os testes.
-- Validar as entradas no servidor.
-- Preferir `textContent` para exibir textos fornecidos pelos usuários, evitando interpretar esses dados como HTML.
-- Implementar futuramente a autenticação no back-end.
-- Proteger adequadamente as senhas.
-
-O projeto é uma simulação educacional e não deve ser utilizado para atendimento ou triagem clínica real.
-
-### 3. Atualizar o README
-
-O arquivo README mantém as orientações gerais da Situação de Aprendizagem, sem explicar suficientemente o sistema desenvolvido.
-
-Acrescente:
-
-- Nome do projeto.
-- Objetivo do sistema.
-- Tecnologias utilizadas.
-- Requisitos para execução.
-- Instruções de instalação.
-- Instruções para execução.
-- Organização das pastas.
-- Funcionalidades disponíveis.
-- Limitações atuais.
-
-Explique como executar o programa Python e como abrir a interface atual pelo arquivo `interface/index.html`.
-
-Deixe claro que são versões ainda independentes.
-
-Após a integração com Flask, atualize as instruções para refletir o funcionamento real do aplicativo.
+Atualize essas instruções caso a estrutura do projeto seja modificada.
 
 ## Testes recomendados
 
 | Teste | Resultado esperado |
 |---|---|
-| Executar a opção 6 no menu Python | Resultado dos cinco blocos de testes exibido |
-| Registrar pacientes fictícios com prioridades 3 e 1 | Paciente de prioridade 1 aparece primeiro |
-| Informar idade negativa ou nome vazio | Cadastro rejeitado |
-| Cadastrar dois médicos com o mesmo CRM | Segundo cadastro rejeitado |
-| Realizar um check-in fictício na página HTML | Interface exibe a resposta e o código simulado |
-| Testar a integração após implementá-la | Formulários enviam dados para as funções Python |
+| Cadastrar um cliente | Cliente registrado corretamente |
+| Cadastrar um veículo | Veículo disponível para consulta |
+| Adicionar serviços de R$ 100 e R$ 150 | Total de R$ 250 |
+| Informar valor negativo | Operação rejeitada após correção |
+| Consultar placa inexistente | Mensagem informando que o veículo não existe |
+| Excluir um serviço | Atualização da listagem e do total |
+| Reiniciar após integração com SQLite | Registros preservados |
 
-## Prioridades para a próxima entrega — B4
+## Checklist para a entrega final
 
-- [ ] Conectar o HTML ao Python utilizando Flask.
-- [ ] Criar o banco de dados.
-- [ ] Integrar o cadastro de pacientes e médicos.
+- [ ] Melhorar as validações no Python.
+- [ ] Organizar os arquivos HTML e CSS.
+- [ ] Revisar as operações de exclusão.
+- [ ] Integrar o banco de dados.
 - [ ] Implementar as operações CRUD.
-- [ ] Garantir a persistência dos registros.
-- [ ] Validar os dados recebidos pelo back-end.
+- [ ] Garantir a persistência dos dados.
 - [ ] Atualizar o README.
-- [ ] Executar os testes com dados fictícios.
-- [ ] Registrar as evidências no GitHub.
+- [ ] Executar e registrar os testes.
+- [ ] Publicar as alterações no GitHub.
 
 ## Mensagem final
 
-Amanda, seu código apresenta uma estrutura organizada, com classes, funções, validações e testes automatizados.
+Helena, seu projeto apresenta uma evolução importante na integração entre a interface e o código Python.
 
-A interface também demonstra uma evolução importante na construção do projeto.
+As funcionalidades desenvolvidas são coerentes com a proposta de gerenciamento de uma oficina mecânica.
 
-O próximo objetivo é transformar essas duas implementações em um único aplicativo, utilizando:
+Para a entrega final, concentre-se na validação dos dados, na integração com o banco de dados e na documentação.
 
-- Python para as regras de negócio.
-- Flask para conectar a interface ao back-end.
-- HTML e CSS para a interface.
-- Banco de dados para a persistência das informações.
+Procure garantir que outra pessoa consiga instalar, executar e utilizar a aplicação seguindo apenas as instruções disponibilizadas no repositório.
 
-É importante que você consiga explicar cada parte do código, demonstrar o funcionamento das funcionalidades e compreender como as tecnologias utilizadas se relacionam.
-
----
