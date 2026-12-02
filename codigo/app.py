@@ -1,522 +1,167 @@
-# =====================================================
-# IMPORTAÇÃO DAS BIBLIOTECAS
-# =====================================================
-
-import math
 import os
-import sqlite3
-from datetime import date, datetime
+from flask import Flask, render_template, request, redirect, url_for
 
-from flask import Flask, redirect, render_template, request, url_for
+# ==============================================================================
+# 1. CONFIGURAÇÃO DE PASTAS E INICIALIZAÇÃO DO FLASK
+# ==============================================================================
+# Caminho da pasta onde o app.py está salvo
+pasta_atual = os.path.dirname(os.path.abspath(__file__))
 
+# Procura a pasta 'interface' dentro da pasta atual OU na pasta pai (um nível acima)
+if os.path.exists(os.path.join(pasta_atual, "interface")):
+    pasta_interface = os.path.join(pasta_atual, "interface")
+else:
+    pasta_interface = os.path.join(os.path.dirname(pasta_atual), "interface")
 
-# =====================================================
-# CONFIGURAÇÃO DO FLASK
-# =====================================================
+# Inicializa o aplicativo Flask apontando para a pasta 'interface'
+app = Flask(__name__, template_folder=pasta_interface)
 
-# Identifica o caminho da pasta onde está o arquivo app.py
-pasta_codigo = os.path.dirname(os.path.abspath(__file__))
+# ==============================================================================
+# 2. ARMAZENAMENTO TEMPORÁRIO (EM MEMÓRIA) E TABELA DE PREÇOS
+# ==============================================================================
+clientes = []
+veiculos = []
+ordens_servico = []
 
-# Configura o Flask para localizar o arquivo index.html
-# dentro da pasta templates
-app = Flask(
-    __name__,
-    template_folder=os.path.join(pasta_codigo, "templates")
-)
-
-
-# =====================================================
-# BANCO DE DADOS (SQLite)
-# =====================================================
-
-# O banco é um arquivo (oficina.db) criado na mesma pasta do app.py.
-# Como os dados ficam gravados nesse arquivo, eles continuam
-# existindo depois de fechar e abrir o programa novamente.
-CAMINHO_BANCO = os.path.join(pasta_codigo, "oficina.db")
-
-
-def conectar():
-    """Abre uma conexão com o banco de dados."""
-    conn = sqlite3.connect(CAMINHO_BANCO)
-
-    # Permite acessar as colunas pelo nome
-    conn.row_factory = sqlite3.Row
-
-    # Ativa as chaves estrangeiras (no SQLite vêm desligadas)
-    conn.execute("PRAGMA foreign_keys = ON")
-
-    return conn
-
-
-def consultar(sql, parametros=(), um=False):
-    """Executa um SELECT e devolve dicionário(s)."""
-    conn = conectar()
-
-    try:
-        cursor = conn.execute(sql, parametros)
-
-        if um:
-            linha = cursor.fetchone()
-            return dict(linha) if linha else None
-
-        return [dict(linha) for linha in cursor.fetchall()]
-
-    finally:
-        conn.close()
-
-
-def executar(sql, parametros=()):
-    """Executa INSERT, UPDATE ou DELETE e grava (commit)."""
-    conn = conectar()
-
-    try:
-        # O "with" faz commit se der certo e rollback se der erro
-        with conn:
-            conn.execute(sql, parametros)
-
-    finally:
-        conn.close()
-
-
-def criar_tabelas():
-    """Cria as tabelas caso ainda não existam."""
-    conn = conectar()
-
-    try:
-        with conn:
-            conn.executescript("""
-
-                -- TABELA CLIENTES
-                -- PK: cpf
-                CREATE TABLE IF NOT EXISTS clientes (
-                    cpf   TEXT PRIMARY KEY,
-                    nome  TEXT NOT NULL
-                );
-
-                -- TABELA VEÍCULOS
-                -- PK: placa
-                -- FK: cpf_dono -> clientes(cpf)
-                CREATE TABLE IF NOT EXISTS veiculos (
-                    placa     TEXT PRIMARY KEY,
-                    modelo    TEXT NOT NULL,
-                    cpf_dono  TEXT NOT NULL,
-                    FOREIGN KEY (cpf_dono)
-                        REFERENCES clientes (cpf)
-                        ON UPDATE CASCADE
-                        ON DELETE RESTRICT
-                );
-
-                -- TABELA ORDENS DE SERVIÇO
-                -- PK: id (gerado automaticamente)
-                -- FK: placa -> veiculos(placa)
-                CREATE TABLE IF NOT EXISTS ordens_servico (
-                    id       INTEGER PRIMARY KEY AUTOINCREMENT,
-                    placa    TEXT NOT NULL,
-                    servico  TEXT NOT NULL,
-                    valor    REAL NOT NULL,
-                    data     TEXT NOT NULL,
-                    FOREIGN KEY (placa)
-                        REFERENCES veiculos (placa)
-                        ON UPDATE CASCADE
-                        ON DELETE RESTRICT
-                );
-
-            """)
-
-    finally:
-        conn.close()
-
-
-# Cria as tabelas assim que o sistema é carregado
-criar_tabelas()
-
-
-# =====================================================
-# TABELA DE SERVIÇOS DISPONÍVEIS
-# =====================================================
-
-# Cada serviço possui um código, nome e valor
+# Dicionário com os serviços padrão oferecidos pela oficina
 tabela_servicos = {
-    "1": {
-        "nome": "Troca de Óleo e Filtro",
-        "valor": 180.00
-    },
-
-    "2": {
-        "nome": "Alinhamento e Balanceamento",
-        "valor": 120.00
-    },
-
-    "3": {
-        "nome": "Troca de Pastilha de Freio",
-        "valor": 250.00
-    },
-
-    "4": {
-        "nome": "Revisão Geral do Motor",
-        "valor": 450.00
-    }
+    "1": {"nome": "Troca de Óleo e Filtro", "valor": 180.00},
+    "2": {"nome": "Alinhamento e Balanceamento", "valor": 120.00},
+    "3": {"nome": "Troca de Pastilha de Freio", "valor": 250.00},
+    "4": {"nome": "Revisão Geral do Motor", "valor": 450.00},
 }
 
 
-# =====================================================
-# PÁGINA INICIAL (CONSULTAS) E NOTA FISCAL
-# =====================================================
-
+# ==============================================================================
+# 3. ROTA PRINCIPAL (EXIBE A PÁGINA E GERA A NOTA FISCAL)
+# ==============================================================================
 @app.route("/")
 def home():
+    # Verifica se o usuário pesquisou alguma placa no formulário "5. Emitir Nota Fiscal"
+    placa_nota = request.args.get("placa_nota", "").strip().upper()
+    nota_fiscal = None  # Começa vazio caso nenhuma nota tenha sido solicitada
 
-    # Recebe a placa informada para gerar a nota fiscal
-    placa_nota = request.args.get(
-        "placa_nota", ""
-    ).strip().upper()
-
-    # Parâmetros que ativam o modo de edição
-    cpf_editar = request.args.get("editar_cliente", "").strip()
-    placa_editar = request.args.get("editar_veiculo", "").strip().upper()
-
-    # ---------------- CONSULTAS (READ) ----------------
-
-    clientes = consultar(
-        "SELECT cpf, nome FROM clientes ORDER BY nome"
-    )
-
-    veiculos = consultar(
-        """
-        SELECT v.placa, v.modelo, v.cpf_dono, c.nome AS dono
-        FROM veiculos v
-        JOIN clientes c ON c.cpf = v.cpf_dono
-        ORDER BY v.placa
-        """
-    )
-
-    ordens = consultar(
-        "SELECT id, placa, servico, valor, data "
-        "FROM ordens_servico ORDER BY data, id"
-    )
-
-    # Cliente / veículo que está sendo editado (se houver)
-    cliente_edicao = None
-    if cpf_editar:
-        cliente_edicao = consultar(
-            "SELECT cpf, nome FROM clientes WHERE cpf = ?",
-            (cpf_editar,),
-            um=True
-        )
-
-    veiculo_edicao = None
-    if placa_editar:
-        veiculo_edicao = consultar(
-            "SELECT placa, modelo, cpf_dono FROM veiculos WHERE placa = ?",
-            (placa_editar,),
-            um=True
-        )
-
-    # ---------------- NOTA FISCAL ----------------
-
-    # Inicialmente, não existe nota fiscal
-    nota_fiscal = None
-
-    # Verifica se uma placa foi informada
+    # Se uma placa foi digitada na busca da nota fiscal:
     if placa_nota:
-
-        # Procura o veículo (com o nome do dono) pela placa
-        veiculo = consultar(
-            """
-            SELECT v.placa, v.modelo, c.nome AS dono
-            FROM veiculos v
-            JOIN clientes c ON c.cpf = v.cpf_dono
-            WHERE v.placa = ?
-            """,
-            (placa_nota,),
-            um=True
+        # 1. Procura o veículo cadastrado com essa placa (retorna None se não achar)
+        veiculo_encontrado = next(
+            (v for v in veiculos if v["placa"] == placa_nota), None
         )
 
-        # Busca todos os serviços vinculados à placa
-        servicos = consultar(
-            "SELECT id, servico, valor, data "
-            "FROM ordens_servico WHERE placa = ? ORDER BY data, id",
-            (placa_nota,)
-        )
+        # 2. Filtra todas as ordens de serviço registradas para essa placa
+        servicos_veiculo = [
+            os_item for os_item in ordens_servico if os_item["placa"] == placa_nota
+        ]
 
-        # Calcula o valor total dos serviços
-        total = sum(s["valor"] for s in servicos)
+        # 3. Soma o valor de todos os serviços encontrados para esse veículo
+        total_pagar = sum(item["valor"] for item in servicos_veiculo)
 
-        # Organiza os dados da nota fiscal
+        # 4. Monta o dicionário 'nota_fiscal' no formato esperado pelo index.html
         nota_fiscal = {
             "placa": placa_nota,
-            "veiculo": veiculo,
-            "servicos": servicos,
-            "total": total
+            "veiculo": veiculo_encontrado,
+            "servicos": servicos_veiculo,
+            "total": total_pagar
         }
 
-    # Envia as informações para o arquivo HTML
+    # Renderiza o index.html enviando todas as variáveis necessárias
     return render_template(
         "index.html",
         tabela_servicos=tabela_servicos,
-        ordens=ordens,
         clientes=clientes,
         veiculos=veiculos,
-        nota_fiscal=nota_fiscal,
-        cliente_edicao=cliente_edicao,
-        veiculo_edicao=veiculo_edicao,
-
-        # Envia a data atual para o formulário e a nota
-        hoje=date.today().isoformat()
+        ordens=ordens_servico,
+        nota_fiscal=nota_fiscal
     )
 
 
-# =====================================================
-# CLIENTES - CREATE
-# =====================================================
+# ==============================================================================
+# 4. ROTAS DE CADASTRO E MANIPULAÇÃO DE DADOS
+# ==============================================================================
 
+# Cadastrar cliente
 @app.route("/cadastrar_cliente", methods=["POST"])
 def cadastrar_cliente():
+    nome = request.form.get("nome")
+    cpf = request.form.get("cpf")
 
-    nome = request.form.get("nome", "").strip()
-    cpf = request.form.get("cpf", "").strip()
+    clientes.append({
+        "nome": nome,
+        "cpf": cpf
+    })
 
-    # Verifica se os campos foram preenchidos
-    if not nome or not cpf:
-        return "Preencha todos os campos do cliente!", 400
-
-    # Verifica se o CPF já está cadastrado (a PK não pode repetir)
-    if consultar("SELECT 1 FROM clientes WHERE cpf = ?", (cpf,), um=True):
-        return "Este CPF já está cadastrado!", 400
-
-    # Grava o cliente no banco
-    executar(
-        "INSERT INTO clientes (cpf, nome) VALUES (?, ?)",
-        (cpf, nome)
-    )
-
+    # Redireciona de volta para a página inicial após salvar
     return redirect(url_for("home"))
 
 
-# =====================================================
-# CLIENTES - UPDATE
-# =====================================================
-
-@app.route("/editar_cliente/<cpf>", methods=["POST"])
-def editar_cliente(cpf):
-
-    nome = request.form.get("nome", "").strip()
-
-    if not nome:
-        return "Informe o nome do cliente!", 400
-
-    # Confere se o cliente existe
-    if not consultar("SELECT 1 FROM clientes WHERE cpf = ?", (cpf,), um=True):
-        return "Cliente não encontrado!", 404
-
-    # A PK (cpf) identifica o registro; só o nome é alterado
-    executar(
-        "UPDATE clientes SET nome = ? WHERE cpf = ?",
-        (nome, cpf)
-    )
-
-    return redirect(url_for("home"))
-
-
-# =====================================================
-# CLIENTES - DELETE
-# =====================================================
-
-@app.route("/excluir_cliente/<cpf>", methods=["POST"])
-def excluir_cliente(cpf):
-
-    try:
-        executar("DELETE FROM clientes WHERE cpf = ?", (cpf,))
-
-    except sqlite3.IntegrityError:
-        # A FK impede excluir cliente que ainda tem veículos
-        return (
-            "Não é possível excluir: este cliente possui "
-            "veículos cadastrados. Exclua os veículos primeiro."
-        ), 400
-
-    return redirect(url_for("home"))
-
-
-# =====================================================
-# VEÍCULOS - CREATE
-# =====================================================
-
+# Cadastrar veículo
 @app.route("/cadastrar_veiculo", methods=["POST"])
 def cadastrar_veiculo():
-
+    # Converte a placa para maiúsculas e remove espaços extras
     placa = request.form.get("placa", "").strip().upper()
-    modelo = request.form.get("modelo", "").strip()
-    cpf_dono = request.form.get("cpf_dono", "").strip()
+    modelo = request.form.get("modelo")
+    dono = request.form.get("dono")
 
-    # Verifica se todos os campos foram preenchidos
-    if not placa or not modelo or not cpf_dono:
-        return "Preencha todos os campos do veículo!", 400
-
-    # Verifica se o dono é um cliente cadastrado
-    if not consultar(
-        "SELECT 1 FROM clientes WHERE cpf = ?", (cpf_dono,), um=True
-    ):
-        return "Cliente proprietário não encontrado!", 400
-
-    # Verifica se a placa já está cadastrada
-    if consultar("SELECT 1 FROM veiculos WHERE placa = ?", (placa,), um=True):
-        return "Este veículo já está cadastrado!", 400
-
-    executar(
-        "INSERT INTO veiculos (placa, modelo, cpf_dono) VALUES (?, ?, ?)",
-        (placa, modelo, cpf_dono)
-    )
+    veiculos.append({
+        "placa": placa,
+        "modelo": modelo,
+        "dono": dono
+    })
 
     return redirect(url_for("home"))
 
 
-# =====================================================
-# VEÍCULOS - UPDATE
-# =====================================================
-
-@app.route("/editar_veiculo/<placa>", methods=["POST"])
-def editar_veiculo(placa):
-
-    modelo = request.form.get("modelo", "").strip()
-    cpf_dono = request.form.get("cpf_dono", "").strip()
-
-    if not modelo or not cpf_dono:
-        return "Preencha todos os campos do veículo!", 400
-
-    if not consultar("SELECT 1 FROM veiculos WHERE placa = ?", (placa,), um=True):
-        return "Veículo não encontrado!", 404
-
-    try:
-        executar(
-            "UPDATE veiculos SET modelo = ?, cpf_dono = ? WHERE placa = ?",
-            (modelo, cpf_dono, placa)
-        )
-
-    except sqlite3.IntegrityError:
-        return "Cliente proprietário não encontrado!", 400
-
-    return redirect(url_for("home"))
-
-
-# =====================================================
-# VEÍCULOS - DELETE
-# =====================================================
-
-@app.route("/excluir_veiculo/<placa>", methods=["POST"])
-def excluir_veiculo(placa):
-
-    try:
-        executar("DELETE FROM veiculos WHERE placa = ?", (placa,))
-
-    except sqlite3.IntegrityError:
-        # A FK impede excluir veículo que ainda tem serviços
-        return (
-            "Não é possível excluir: este veículo possui "
-            "serviços registrados. Remova os serviços primeiro."
-        ), 400
-
-    return redirect(url_for("home"))
-
-
-# =====================================================
-# ORDENS DE SERVIÇO - CREATE
-# =====================================================
-
+# Adicionar serviço à Ordem de Serviço
 @app.route("/adicionar_servico", methods=["POST"])
 def adicionar_servico():
-
     placa = request.form.get("placa", "").strip().upper()
     codigo = request.form.get("codigo_servico")
-    data_servico = request.form.get("data_servico", "").strip()
 
-    if not placa:
-        return "Informe a placa do veículo!", 400
-
-    if not data_servico:
-        return "Informe a data do serviço!", 400
-
-    # Valida o formato da data (AAAA-MM-DD)
-    try:
-        datetime.strptime(data_servico, "%Y-%m-%d")
-
-    except ValueError:
-        return "Data do serviço inválida!", 400
-
-    # Impede adicionar serviços para veículos inexistentes
-    if not consultar("SELECT 1 FROM veiculos WHERE placa = ?", (placa,), um=True):
-        return (
-            "Veículo não cadastrado! "
-            "Cadastre o veículo primeiro."
-        ), 400
-
-    # ---------------- SERVIÇO MANUAL ----------------
-
+    # Caso o usuário tenha escolhido "Outro serviço (Digitar manualmente)"
     if codigo == "manual":
+        nome = request.form.get("nome_manual")
 
-        nome = request.form.get("nome_manual", "").strip()
-        valor_texto = request.form.get("valor_manual", "").strip()
+        # Troca vírgula por ponto para aceitar valores como "150,50"
+        valor_texto = request.form.get("valor_manual", "0").strip().replace(",", ".")
 
-        if not nome:
-            return "Informe o nome do serviço!", 400
-
-        if not valor_texto:
-            return "Informe o valor do serviço!", 400
-
-        # Aceita ponto ou vírgula como separador decimal
+        # Converte para número decimal com segurança (assume 0.0 se digitar algo inválido)
         try:
-            valor = float(valor_texto.replace(",", "."))
-
+            valor = float(valor_texto)
         except ValueError:
-            return "Digite um valor válido para o serviço!", 400
+            valor = 0.0
 
-        # Impede valores negativos ou infinitos
-        if not math.isfinite(valor) or valor < 0:
-            return "Digite um valor válido e não negativo!", 400
+        ordens_servico.append({
+            "placa": placa,
+            "servico": nome,
+            "valor": valor
+        })
 
-    # ---------------- SERVIÇO DA TABELA ----------------
-
+    # Caso tenha escolhido um serviço pré-cadastrado da tabela
     elif codigo in tabela_servicos:
-
         item = tabela_servicos[codigo]
-        nome = item["nome"]
-        valor = item["valor"]
 
-    else:
-        return "Serviço inválido!", 400
-
-    executar(
-        "INSERT INTO ordens_servico (placa, servico, valor, data) "
-        "VALUES (?, ?, ?, ?)",
-        (placa, nome, valor, data_servico)
-    )
+        ordens_servico.append({
+            "placa": placa,
+            "servico": item["nome"],
+            "valor": item["valor"]
+        })
 
     return redirect(url_for("home"))
 
 
-# =====================================================
-# ORDENS DE SERVIÇO - DELETE
-# =====================================================
-
-# Agora a exclusão usa o id (PK) do serviço, e não a posição
-# na lista. Por segurança, a exclusão é feita via POST.
-@app.route("/remover_servico/<int:id_servico>", methods=["POST"])
-def remover_servico(id_servico):
-
-    executar("DELETE FROM ordens_servico WHERE id = ?", (id_servico,))
+# Remover serviço da lista pelo índice (posição na lista)
+@app.route("/remover_servico/<int:indice>")
+def remover_servico(indice):
+    # Garante que o índice existe antes de remover para evitar erro
+    if 0 <= indice < len(ordens_servico):
+        ordens_servico.pop(indice)
 
     return redirect(url_for("home"))
 
 
-# =====================================================
-# INICIALIZAÇÃO DO SISTEMA
-# =====================================================
-
+# ==============================================================================
+# 5. INICIALIZAÇÃO DO SERVIDOR
+# ==============================================================================
 if __name__ == "__main__":
-
-    # Inicia o servidor Flask
-    app.run(
-        debug=True,
-        host="127.0.0.1",
-        port=5000
-    )
+    # debug=True reinicia o servidor automaticamente sempre que você salvar o código
+    app.run(debug=True)
