@@ -1,29 +1,41 @@
 import os
+from datetime import date
 from flask import Flask, render_template, request, redirect, url_for
 
 # ==============================================================================
 # 1. CONFIGURAÇÃO DE PASTAS E INICIALIZAÇÃO DO FLASK
 # ==============================================================================
-# Caminho da pasta onde o app.py está salvo
 pasta_atual = os.path.dirname(os.path.abspath(__file__))
+pasta_pai = os.path.dirname(pasta_atual)
 
-# Procura a pasta 'interface' dentro da pasta atual OU na pasta pai (um nível acima)
-if os.path.exists(os.path.join(pasta_atual, "interface")):
-    pasta_interface = os.path.join(pasta_atual, "interface")
-else:
-    pasta_interface = os.path.join(os.path.dirname(pasta_atual), "interface")
 
-# Inicializa o aplicativo Flask apontando para a pasta 'interface'
-app = Flask(__name__, template_folder=pasta_interface)
+def encontrar_pasta_templates():
+    """Procura a pasta que contém o index.html."""
+    candidatas = []
+    for base in (pasta_atual, pasta_pai):
+        for nome in ("templates", "interface", "Interface"):
+            candidatas.append(os.path.join(base, nome))
+
+    for pasta in candidatas:
+        if os.path.exists(os.path.join(pasta, "index.html")):
+            return pasta
+
+    raise FileNotFoundError(
+        "index.html não encontrado. Coloque-o em uma destas pastas:\n"
+        + "\n".join(candidatas)
+    )
+
+
+app = Flask(__name__, template_folder=encontrar_pasta_templates())
 
 # ==============================================================================
-# 2. ARMAZENAMENTO TEMPORÁRIO (EM MEMÓRIA) E TABELA DE PREÇOS
+# 2. ARMAZENAMENTO EM MEMÓRIA E TABELA DE PREÇOS
 # ==============================================================================
-clientes = []
-veiculos = []
-ordens_servico = []
+clientes = []        # {"cpf", "nome"}
+veiculos = []        # {"placa", "modelo", "cpf_dono", "dono"}
+ordens_servico = []  # {"id", "placa", "data", "servico", "valor"}
+proximo_id_os = 1
 
-# Dicionário com os serviços padrão oferecidos pela oficina
 tabela_servicos = {
     "1": {"nome": "Troca de Óleo e Filtro", "valor": 180.00},
     "2": {"nome": "Alinhamento e Balanceamento", "valor": 120.00},
@@ -32,136 +44,186 @@ tabela_servicos = {
 }
 
 
+def buscar_cliente(cpf):
+    return next((c for c in clientes if c["cpf"] == cpf), None)
+
+
+def buscar_veiculo(placa):
+    return next((v for v in veiculos if v["placa"] == placa), None)
+
+
 # ==============================================================================
-# 3. ROTA PRINCIPAL (EXIBE A PÁGINA E GERA A NOTA FISCAL)
+# 3. ROTA PRINCIPAL
 # ==============================================================================
 @app.route("/")
 def home():
-    # Verifica se o usuário pesquisou alguma placa no formulário "5. Emitir Nota Fiscal"
+    hoje = date.today().isoformat()  # formato AAAA-MM-DD
+
+    # Modo edição (/?editar_cliente=CPF ou /?editar_veiculo=PLACA)
+    cpf_edit = request.args.get("editar_cliente", "").strip()
+    placa_edit = request.args.get("editar_veiculo", "").strip().upper()
+    cliente_edicao = buscar_cliente(cpf_edit) if cpf_edit else None
+    veiculo_edicao = buscar_veiculo(placa_edit) if placa_edit else None
+
+    # Nota fiscal
     placa_nota = request.args.get("placa_nota", "").strip().upper()
-    nota_fiscal = None  # Começa vazio caso nenhuma nota tenha sido solicitada
+    nota_fiscal = None
 
-    # Se uma placa foi digitada na busca da nota fiscal:
     if placa_nota:
-        # 1. Procura o veículo cadastrado com essa placa (retorna None se não achar)
-        veiculo_encontrado = next(
-            (v for v in veiculos if v["placa"] == placa_nota), None
-        )
-
-        # 2. Filtra todas as ordens de serviço registradas para essa placa
-        servicos_veiculo = [
-            os_item for os_item in ordens_servico if os_item["placa"] == placa_nota
-        ]
-
-        # 3. Soma o valor de todos os serviços encontrados para esse veículo
-        total_pagar = sum(item["valor"] for item in servicos_veiculo)
-
-        # 4. Monta o dicionário 'nota_fiscal' no formato esperado pelo index.html
+        servicos_veiculo = [o for o in ordens_servico if o["placa"] == placa_nota]
         nota_fiscal = {
             "placa": placa_nota,
-            "veiculo": veiculo_encontrado,
+            "veiculo": buscar_veiculo(placa_nota),
             "servicos": servicos_veiculo,
-            "total": total_pagar
+            "total": sum(s["valor"] for s in servicos_veiculo),
         }
 
-    # Renderiza o index.html enviando todas as variáveis necessárias
     return render_template(
         "index.html",
         tabela_servicos=tabela_servicos,
         clientes=clientes,
         veiculos=veiculos,
         ordens=ordens_servico,
-        nota_fiscal=nota_fiscal
+        nota_fiscal=nota_fiscal,
+        cliente_edicao=cliente_edicao,
+        veiculo_edicao=veiculo_edicao,
+        hoje=hoje,
     )
 
 
 # ==============================================================================
-# 4. ROTAS DE CADASTRO E MANIPULAÇÃO DE DADOS
+# 4. CLIENTES
 # ==============================================================================
-
-# Cadastrar cliente
 @app.route("/cadastrar_cliente", methods=["POST"])
 def cadastrar_cliente():
-    nome = request.form.get("nome")
-    cpf = request.form.get("cpf")
+    nome = request.form.get("nome", "").strip()
+    cpf = request.form.get("cpf", "").strip()
 
-    clientes.append({
-        "nome": nome,
-        "cpf": cpf
-    })
+    # CPF é PK: não permite duplicado
+    if nome and cpf and not buscar_cliente(cpf):
+        clientes.append({"cpf": cpf, "nome": nome})
 
-    # Redireciona de volta para a página inicial após salvar
     return redirect(url_for("home"))
 
 
-# Cadastrar veículo
+@app.route("/editar_cliente/<cpf>", methods=["POST"])
+def editar_cliente(cpf):
+    cliente = buscar_cliente(cpf)
+    novo_nome = request.form.get("nome", "").strip()
+
+    if cliente and novo_nome:
+        cliente["nome"] = novo_nome
+        # Mantém o nome do dono atualizado nos veículos
+        for v in veiculos:
+            if v["cpf_dono"] == cpf:
+                v["dono"] = novo_nome
+
+    return redirect(url_for("home"))
+
+
+@app.route("/excluir_cliente/<cpf>", methods=["POST"])
+def excluir_cliente(cpf):
+    # Exclui também os veículos do cliente e os serviços desses veículos
+    placas = [v["placa"] for v in veiculos if v["cpf_dono"] == cpf]
+
+    ordens_servico[:] = [o for o in ordens_servico if o["placa"] not in placas]
+    veiculos[:] = [v for v in veiculos if v["cpf_dono"] != cpf]
+    clientes[:] = [c for c in clientes if c["cpf"] != cpf]
+
+    return redirect(url_for("home"))
+
+
+# ==============================================================================
+# 5. VEÍCULOS
+# ==============================================================================
 @app.route("/cadastrar_veiculo", methods=["POST"])
 def cadastrar_veiculo():
-    # Converte a placa para maiúsculas e remove espaços extras
     placa = request.form.get("placa", "").strip().upper()
-    modelo = request.form.get("modelo")
-    dono = request.form.get("dono")
+    modelo = request.form.get("modelo", "").strip()
+    cpf_dono = request.form.get("cpf_dono", "").strip()
+    cliente = buscar_cliente(cpf_dono)
 
-    veiculos.append({
-        "placa": placa,
-        "modelo": modelo,
-        "dono": dono
-    })
+    # Placa é PK e cpf_dono é FK (o cliente precisa existir)
+    if placa and modelo and cliente and not buscar_veiculo(placa):
+        veiculos.append({
+            "placa": placa,
+            "modelo": modelo,
+            "cpf_dono": cpf_dono,
+            "dono": cliente["nome"],
+        })
 
     return redirect(url_for("home"))
 
 
-# Adicionar serviço à Ordem de Serviço
+@app.route("/editar_veiculo/<placa>", methods=["POST"])
+def editar_veiculo(placa):
+    veiculo = buscar_veiculo(placa)
+    modelo = request.form.get("modelo", "").strip()
+    cliente = buscar_cliente(request.form.get("cpf_dono", "").strip())
+
+    if veiculo and modelo and cliente:
+        veiculo["modelo"] = modelo
+        veiculo["cpf_dono"] = cliente["cpf"]
+        veiculo["dono"] = cliente["nome"]
+
+    return redirect(url_for("home"))
+
+
+@app.route("/excluir_veiculo/<placa>", methods=["POST"])
+def excluir_veiculo(placa):
+    ordens_servico[:] = [o for o in ordens_servico if o["placa"] != placa]
+    veiculos[:] = [v for v in veiculos if v["placa"] != placa]
+
+    return redirect(url_for("home"))
+
+
+# ==============================================================================
+# 6. ORDENS DE SERVIÇO
+# ==============================================================================
 @app.route("/adicionar_servico", methods=["POST"])
 def adicionar_servico():
+    global proximo_id_os
+
     placa = request.form.get("placa", "").strip().upper()
     codigo = request.form.get("codigo_servico")
+    data_servico = request.form.get("data_servico") or date.today().isoformat()
 
-    # Caso o usuário tenha escolhido "Outro serviço (Digitar manualmente)"
+    nome = None
+    valor = 0.0
+
     if codigo == "manual":
-        nome = request.form.get("nome_manual")
-
-        # Troca vírgula por ponto para aceitar valores como "150,50"
+        nome = request.form.get("nome_manual", "").strip()
         valor_texto = request.form.get("valor_manual", "0").strip().replace(",", ".")
-
-        # Converte para número decimal com segurança (assume 0.0 se digitar algo inválido)
         try:
             valor = float(valor_texto)
         except ValueError:
             valor = 0.0
-
-        ordens_servico.append({
-            "placa": placa,
-            "servico": nome,
-            "valor": valor
-        })
-
-    # Caso tenha escolhido um serviço pré-cadastrado da tabela
     elif codigo in tabela_servicos:
-        item = tabela_servicos[codigo]
+        nome = tabela_servicos[codigo]["nome"]
+        valor = tabela_servicos[codigo]["valor"]
 
+    # A placa precisa estar cadastrada (FK) e o serviço precisa ter nome
+    if nome and buscar_veiculo(placa):
         ordens_servico.append({
+            "id": proximo_id_os,
             "placa": placa,
-            "servico": item["nome"],
-            "valor": item["valor"]
+            "data": data_servico,  # AAAA-MM-DD
+            "servico": nome,
+            "valor": valor,
         })
+        proximo_id_os += 1
 
     return redirect(url_for("home"))
 
 
-# Remover serviço da lista pelo índice (posição na lista)
-@app.route("/remover_servico/<int:indice>")
-def remover_servico(indice):
-    # Garante que o índice existe antes de remover para evitar erro
-    if 0 <= indice < len(ordens_servico):
-        ordens_servico.pop(indice)
-
+@app.route("/remover_servico/<int:id_servico>", methods=["POST"])
+def remover_servico(id_servico):
+    ordens_servico[:] = [o for o in ordens_servico if o["id"] != id_servico]
     return redirect(url_for("home"))
 
 
 # ==============================================================================
-# 5. INICIALIZAÇÃO DO SERVIDOR
+# 7. INICIALIZAÇÃO
 # ==============================================================================
 if __name__ == "__main__":
-    # debug=True reinicia o servidor automaticamente sempre que você salvar o código
     app.run(debug=True)
