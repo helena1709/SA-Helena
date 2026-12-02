@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -60,6 +59,11 @@
             font-size: 14px;
         }
 
+        input[readonly] {
+            background-color: #ecf0f1;
+            color: #666;
+        }
+
         button {
             background-color: #3498db;
             color: white;
@@ -73,19 +77,59 @@
             background-color: #2980b9;
         }
 
-        .btn-remover {
-            background-color: #e74c3c;
+        /* Botões pequenos das tabelas (editar / remover) */
+        .btn-remover,
+        .btn-editar,
+        .btn-cancelar {
             padding: 7px 10px;
+            margin: 0;
             font-size: 12px;
             width: auto;
             text-decoration: none;
             color: white;
             border-radius: 4px;
             display: inline-block;
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn-remover {
+            background-color: #e74c3c;
         }
 
         .btn-remover:hover {
             background-color: #c0392b;
+        }
+
+        .btn-editar {
+            background-color: #f39c12;
+        }
+
+        .btn-editar:hover {
+            background-color: #d68910;
+        }
+
+        .btn-cancelar {
+            background-color: #7f8c8d;
+            display: block;
+            text-align: center;
+            width: 100%;
+            padding: 10px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .btn-cancelar:hover {
+            background-color: #626d6e;
+        }
+
+        .form-inline {
+            display: inline;
+            margin: 0;
+        }
+
+        .acoes {
+            white-space: nowrap;
         }
 
         table {
@@ -102,6 +146,35 @@
 
         th {
             background-color: #ecf0f1;
+        }
+
+        /* Destaque para colunas PK e FK */
+        .tag-pk {
+            display: inline-block;
+            background: #f1c40f;
+            color: #333;
+            font-size: 10px;
+            font-weight: bold;
+            padding: 2px 5px;
+            border-radius: 3px;
+            margin-left: 4px;
+        }
+
+        .tag-fk {
+            display: inline-block;
+            background: #9b59b6;
+            color: white;
+            font-size: 10px;
+            font-weight: bold;
+            padding: 2px 5px;
+            border-radius: 3px;
+            margin-left: 4px;
+        }
+
+        .legenda {
+            font-size: 12px;
+            color: #666;
+            margin: 8px 0 0;
         }
 
         .nota-fiscal {
@@ -140,6 +213,15 @@
 
         .btn-imprimir {
             margin-top: 15px;
+        }
+
+        .aviso-edicao {
+            background: #fff3cd;
+            border: 1px solid #f1c40f;
+            border-radius: 4px;
+            padding: 8px 10px;
+            font-size: 13px;
+            margin-bottom: 10px;
         }
 
         @media (max-width: 600px) {
@@ -204,10 +286,50 @@
     <div class="container">
 
         <!-- ==========================================
-             1. CADASTRO DE CLIENTES
+             1. CLIENTES - FORMULÁRIO (CADASTRO / EDIÇÃO)
         =========================================== -->
 
         <div class="card">
+
+            {% if cliente_edicao %}
+
+            <h2>1. Editar Cliente</h2>
+
+            <div class="aviso-edicao">
+                Editando o cliente de CPF <strong>{{ cliente_edicao.cpf }}</strong>.
+                O CPF é a chave primária e não pode ser alterado.
+            </div>
+
+            <form action="{{ url_for('editar_cliente', cpf=cliente_edicao.cpf) }}" method="POST">
+
+                <label>CPF (PK)</label>
+
+                <input
+                    type="text"
+                    value="{{ cliente_edicao.cpf }}"
+                    readonly
+                >
+
+                <label>Nome do cliente</label>
+
+                <input
+                    type="text"
+                    name="nome"
+                    value="{{ cliente_edicao.nome }}"
+                    required
+                >
+
+                <button type="submit">
+                    Salvar Alterações
+                </button>
+
+                <a href="{{ url_for('home') }}" class="btn-cancelar">
+                    Cancelar
+                </a>
+
+            </form>
+
+            {% else %}
 
             <h2>1. Cadastrar Cliente</h2>
 
@@ -237,16 +359,75 @@
 
             </form>
 
+            {% endif %}
+
         </div>
 
 
         <!-- ==========================================
-             2. CADASTRO DE VEÍCULOS
+             2. VEÍCULOS - FORMULÁRIO (CADASTRO / EDIÇÃO)
         =========================================== -->
 
         <div class="card">
 
+            {% if veiculo_edicao %}
+
+            <h2>2. Editar Veículo</h2>
+
+            <div class="aviso-edicao">
+                Editando o veículo de placa <strong>{{ veiculo_edicao.placa }}</strong>.
+                A placa é a chave primária e não pode ser alterada.
+            </div>
+
+            <form action="{{ url_for('editar_veiculo', placa=veiculo_edicao.placa) }}" method="POST">
+
+                <label>Placa (PK)</label>
+
+                <input
+                    type="text"
+                    value="{{ veiculo_edicao.placa }}"
+                    readonly
+                >
+
+                <label>Modelo do veículo</label>
+
+                <input
+                    type="text"
+                    name="modelo"
+                    value="{{ veiculo_edicao.modelo }}"
+                    required
+                >
+
+                <label>Proprietário</label>
+
+                <select name="cpf_dono" required>
+
+                    {% for c in clientes %}
+                    <option
+                        value="{{ c.cpf }}"
+                        {% if c.cpf == veiculo_edicao.cpf_dono %}selected{% endif %}
+                    >
+                        {{ c.nome }} ({{ c.cpf }})
+                    </option>
+                    {% endfor %}
+
+                </select>
+
+                <button type="submit">
+                    Salvar Alterações
+                </button>
+
+                <a href="{{ url_for('home') }}" class="btn-cancelar">
+                    Cancelar
+                </a>
+
+            </form>
+
+            {% else %}
+
             <h2>2. Cadastrar Veículo</h2>
+
+            {% if clientes %}
 
             <form action="/cadastrar_veiculo" method="POST">
 
@@ -268,20 +449,34 @@
                     required
                 >
 
-                <label>Nome do proprietário</label>
+                <label>Proprietário</label>
 
-                <input
-                    type="text"
-                    name="dono"
-                    placeholder="Nome do dono"
-                    required
-                >
+                <select name="cpf_dono" required>
+
+                    {% for c in clientes %}
+                    <option value="{{ c.cpf }}">
+                        {{ c.nome }} ({{ c.cpf }})
+                    </option>
+                    {% endfor %}
+
+                </select>
 
                 <button type="submit">
                     Salvar Veículo
                 </button>
 
             </form>
+
+            {% else %}
+
+            <p class="mensagem-vazia">
+                Cadastre um cliente primeiro para poder
+                cadastrar veículos.
+            </p>
+
+            {% endif %}
+
+            {% endif %}
 
         </div>
 
@@ -383,12 +578,169 @@
 
 
         <!-- ==========================================
-             4. ORDENS DE SERVIÇO
+             4. TABELA DE CLIENTES (CONSULTA)
         =========================================== -->
 
         <div class="card secao-larga">
 
-            <h2>4. Ordens de Serviço em Aberto</h2>
+            <h2>4. Tabela: clientes</h2>
+
+            {% if clientes %}
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>cpf <span class="tag-pk">PK</span></th>
+                        <th>nome</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for c in clientes %}
+
+                    <tr>
+
+                        <td><strong>{{ c.cpf }}</strong></td>
+
+                        <td>{{ c.nome }}</td>
+
+                        <td class="acoes">
+
+                            <a
+                                href="{{ url_for('home', editar_cliente=c.cpf) }}"
+                                class="btn-editar"
+                            >
+                                Editar
+                            </a>
+
+                            <form
+                                action="{{ url_for('excluir_cliente', cpf=c.cpf) }}"
+                                method="POST"
+                                class="form-inline"
+                                onsubmit="return confirm('Deseja excluir este cliente?')"
+                            >
+                                <button type="submit" class="btn-remover">
+                                    Excluir
+                                </button>
+                            </form>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            {% else %}
+
+                <p class="mensagem-vazia">
+                    Nenhum cliente cadastrado ainda.
+                </p>
+
+            {% endif %}
+
+            <p class="legenda">
+                <span class="tag-pk">PK</span> chave primária
+            </p>
+
+        </div>
+
+
+        <!-- ==========================================
+             5. TABELA DE VEÍCULOS (CONSULTA)
+        =========================================== -->
+
+        <div class="card secao-larga">
+
+            <h2>5. Tabela: veiculos</h2>
+
+            {% if veiculos %}
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>placa <span class="tag-pk">PK</span></th>
+                        <th>modelo</th>
+                        <th>cpf_dono <span class="tag-fk">FK</span></th>
+                        <th>Proprietário</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for v in veiculos %}
+
+                    <tr>
+
+                        <td><strong>{{ v.placa }}</strong></td>
+
+                        <td>{{ v.modelo }}</td>
+
+                        <td>{{ v.cpf_dono }}</td>
+
+                        <td>{{ v.dono }}</td>
+
+                        <td class="acoes">
+
+                            <a
+                                href="{{ url_for('home', editar_veiculo=v.placa) }}"
+                                class="btn-editar"
+                            >
+                                Editar
+                            </a>
+
+                            <form
+                                action="{{ url_for('excluir_veiculo', placa=v.placa) }}"
+                                method="POST"
+                                class="form-inline"
+                                onsubmit="return confirm('Deseja excluir este veículo?')"
+                            >
+                                <button type="submit" class="btn-remover">
+                                    Excluir
+                                </button>
+                            </form>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            {% else %}
+
+                <p class="mensagem-vazia">
+                    Nenhum veículo cadastrado ainda.
+                </p>
+
+            {% endif %}
+
+            <p class="legenda">
+                <span class="tag-pk">PK</span> chave primária &nbsp;
+                <span class="tag-fk">FK</span> chave estrangeira (aponta para clientes.cpf)
+            </p>
+
+        </div>
+
+
+        <!-- ==========================================
+             6. ORDENS DE SERVIÇO
+        =========================================== -->
+
+        <div class="card secao-larga">
+
+            <h2>6. Tabela: ordens_servico</h2>
 
             {% if ordens %}
 
@@ -396,7 +748,8 @@
 
                 <thead>
                     <tr>
-                        <th>Placa</th>
+                        <th>id <span class="tag-pk">PK</span></th>
+                        <th>placa <span class="tag-fk">FK</span></th>
                         <th>Data</th>
                         <th>Serviço</th>
                         <th>Valor</th>
@@ -409,6 +762,8 @@
                     {% for os in ordens %}
 
                     <tr>
+
+                        <td>{{ os.id }}</td>
 
                         <td>
                             <strong>{{ os.placa }}</strong>
@@ -427,13 +782,16 @@
                         </td>
 
                         <td>
-                            <a
-                                href="{{ url_for('remover_servico', indice=loop.index0) }}"
-                                class="btn-remover"
-                                onclick="return confirm('Deseja remover este serviço?')"
+                            <form
+                                action="{{ url_for('remover_servico', id_servico=os.id) }}"
+                                method="POST"
+                                class="form-inline"
+                                onsubmit="return confirm('Deseja remover este serviço?')"
                             >
-                                Remover
-                            </a>
+                                <button type="submit" class="btn-remover">
+                                    Remover
+                                </button>
+                            </form>
                         </td>
 
                     </tr>
@@ -452,16 +810,21 @@
 
             {% endif %}
 
+            <p class="legenda">
+                <span class="tag-pk">PK</span> chave primária &nbsp;
+                <span class="tag-fk">FK</span> chave estrangeira (aponta para veiculos.placa)
+            </p>
+
         </div>
 
 
         <!-- ==========================================
-             5. EMISSÃO DO DEMONSTRATIVO
+             7. EMISSÃO DO DEMONSTRATIVO
         =========================================== -->
 
         <div class="card card-nota">
 
-            <h2>5. Emitir Nota Fiscal</h2>
+            <h2>7. Emitir Nota Fiscal</h2>
 
             <!-- Pesquisa dos serviços pela placa -->
             <form
@@ -646,4 +1009,3 @@
 </body>
 
 </html>
-
