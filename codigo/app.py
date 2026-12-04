@@ -1,6 +1,6 @@
 import os
 from datetime import date
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, render_template, request, redirect, url_for, flash
 
 # ==============================================================================
 # 1. CONFIGURAÇÃO DE PASTAS E INICIALIZAÇÃO DO FLASK
@@ -27,6 +27,9 @@ def encontrar_pasta_templates():
 
 
 app = Flask(__name__, template_folder=encontrar_pasta_templates())
+
+# Chave necessária para o flash() funcionar (guarda a mensagem na sessão)
+app.secret_key = "oficina-chn-chave-secreta"
 
 # ==============================================================================
 # 2. ARMAZENAMENTO EM MEMÓRIA E TABELA DE PREÇOS
@@ -71,12 +74,28 @@ def home():
 
     if placa_nota:
         servicos_veiculo = [o for o in ordens_servico if o["placa"] == placa_nota]
-        nota_fiscal = {
-            "placa": placa_nota,
-            "veiculo": buscar_veiculo(placa_nota),
-            "servicos": servicos_veiculo,
-            "total": sum(s["valor"] for s in servicos_veiculo),
-        }
+
+        # Avisa qual etapa está faltando antes de emitir a nota
+        if not buscar_veiculo(placa_nota):
+            flash(
+                "Não é possível emitir a nota: este veículo não está cadastrado. "
+                "Realize todas as etapas: 1) Cadastrar cliente, "
+                "2) Cadastrar veículo, 3) Adicionar serviço.",
+                "erro",
+            )
+        elif not servicos_veiculo:
+            flash(
+                "Não é possível emitir a nota: nenhum serviço foi adicionado "
+                "para este veículo (etapa 3).",
+                "erro",
+            )
+        else:
+            nota_fiscal = {
+                "placa": placa_nota,
+                "veiculo": buscar_veiculo(placa_nota),
+                "servicos": servicos_veiculo,
+                "total": sum(s["valor"] for s in servicos_veiculo),
+            }
 
     return render_template(
         "index.html",
@@ -99,9 +118,14 @@ def cadastrar_cliente():
     nome = request.form.get("nome", "").strip()
     cpf = request.form.get("cpf", "").strip()
 
-    # CPF é PK: não permite duplicado
-    if nome and cpf and not buscar_cliente(cpf):
+    if not nome or not cpf:
+        flash("Preencha o nome e o CPF do cliente (etapa 1).", "erro")
+    elif buscar_cliente(cpf):
+        # CPF é PK: não permite duplicado
+        flash("Já existe um cliente cadastrado com este CPF.", "erro")
+    else:
         clientes.append({"cpf": cpf, "nome": nome})
+        flash("Cliente cadastrado! Próxima etapa: cadastrar o veículo.", "sucesso")
 
     return redirect(url_for("home"))
 
@@ -117,6 +141,9 @@ def editar_cliente(cpf):
         for v in veiculos:
             if v["cpf_dono"] == cpf:
                 v["dono"] = novo_nome
+        flash("Cliente atualizado com sucesso.", "sucesso")
+    else:
+        flash("Não foi possível editar: informe o nome do cliente.", "erro")
 
     return redirect(url_for("home"))
 
@@ -130,6 +157,7 @@ def excluir_cliente(cpf):
     veiculos[:] = [v for v in veiculos if v["cpf_dono"] != cpf]
     clientes[:] = [c for c in clientes if c["cpf"] != cpf]
 
+    flash("Cliente excluído (veículos e serviços dele também foram removidos).", "sucesso")
     return redirect(url_for("home"))
 
 
@@ -144,13 +172,20 @@ def cadastrar_veiculo():
     cliente = buscar_cliente(cpf_dono)
 
     # Placa é PK e cpf_dono é FK (o cliente precisa existir)
-    if placa and modelo and cliente and not buscar_veiculo(placa):
+    if not cliente:
+        flash("Antes de cadastrar o veículo, cadastre o cliente (etapa 1).", "erro")
+    elif not placa or not modelo:
+        flash("Preencha a placa e o modelo do veículo (etapa 2).", "erro")
+    elif buscar_veiculo(placa):
+        flash("Já existe um veículo cadastrado com esta placa.", "erro")
+    else:
         veiculos.append({
             "placa": placa,
             "modelo": modelo,
             "cpf_dono": cpf_dono,
             "dono": cliente["nome"],
         })
+        flash("Veículo cadastrado! Próxima etapa: adicionar o serviço.", "sucesso")
 
     return redirect(url_for("home"))
 
@@ -165,6 +200,9 @@ def editar_veiculo(placa):
         veiculo["modelo"] = modelo
         veiculo["cpf_dono"] = cliente["cpf"]
         veiculo["dono"] = cliente["nome"]
+        flash("Veículo atualizado com sucesso.", "sucesso")
+    else:
+        flash("Não foi possível editar: confira o modelo e o proprietário.", "erro")
 
     return redirect(url_for("home"))
 
@@ -174,6 +212,7 @@ def excluir_veiculo(placa):
     ordens_servico[:] = [o for o in ordens_servico if o["placa"] != placa]
     veiculos[:] = [v for v in veiculos if v["placa"] != placa]
 
+    flash("Veículo excluído (os serviços dele também foram removidos).", "sucesso")
     return redirect(url_for("home"))
 
 
@@ -203,7 +242,15 @@ def adicionar_servico():
         valor = tabela_servicos[codigo]["valor"]
 
     # A placa precisa estar cadastrada (FK) e o serviço precisa ter nome
-    if nome and buscar_veiculo(placa):
+    if not buscar_veiculo(placa):
+        flash(
+            "Placa não encontrada. Realize as etapas anteriores: "
+            "1) Cadastrar cliente e 2) Cadastrar veículo.",
+            "erro",
+        )
+    elif not nome:
+        flash("Informe o nome do serviço (etapa 3).", "erro")
+    else:
         ordens_servico.append({
             "id": proximo_id_os,
             "placa": placa,
@@ -212,6 +259,7 @@ def adicionar_servico():
             "valor": valor,
         })
         proximo_id_os += 1
+        flash("Serviço adicionado! Agora você já pode emitir a nota fiscal.", "sucesso")
 
     return redirect(url_for("home"))
 
@@ -219,6 +267,7 @@ def adicionar_servico():
 @app.route("/remover_servico/<int:id_servico>", methods=["POST"])
 def remover_servico(id_servico):
     ordens_servico[:] = [o for o in ordens_servico if o["id"] != id_servico]
+    flash("Serviço removido.", "sucesso")
     return redirect(url_for("home"))
 
 
